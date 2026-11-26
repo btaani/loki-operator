@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: loki-log-metrics-remote-write
+  namespace: openshift-logging
+type: Opaque
+stringData:
+  bearer_token: local-prometheus-receiver
+---
+apiVersion: loki.grafana.com/v1
+kind: RulerConfig
+metadata:
+  # Must match the LokiStack name.
+  name: lokistack-dev
+  namespace: openshift-logging
+spec:
+  evaluationInterval: 1m
+  pollInterval: 1m
+  remoteWrite:
+    enabled: true
+    refreshPeriod: 10s
+    client:
+      name: coo-prometheus
+      url: http://loki-log-metrics-prometheus.loki-log-metrics.svc:9090/api/v1/write
+      timeout: 30s
+      authorization: bearer
+      authorizationSecretName: loki-log-metrics-remote-write
+---
+apiVersion: loki.grafana.com/v1
+kind: RecordingRule
+metadata:
+  name: loki-log-lines
+  namespace: openshift-logging
+  labels:
+    openshift.io/cluster-monitoring: "true"
+spec:
+  tenantID: infrastructure
+  groups:
+    - name: loki_log_metrics
+      interval: 1m
+      rules:
+        - record: loki:log_lines:count1m
+          expr: sum(count_over_time({kubernetes_namespace_name=~".+"}[1m]))
+          labels:
+            source: loki-ruler
+        - record: loki:error_lines:count1m
+          expr: sum(count_over_time({kubernetes_namespace_name=~".+"} |= "error" [1m]))
+          labels:
+            source: loki-ruler

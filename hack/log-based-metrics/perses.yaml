@@ -1,0 +1,88 @@
+apiVersion: perses.dev/v1alpha2
+kind: PersesDatasource
+metadata:
+  name: loki-log-metrics
+  namespace: loki-log-metrics
+spec:
+  config:
+    default: false
+    display:
+      name: Loki log metrics
+    plugin:
+      kind: PrometheusDatasource
+      spec:
+        proxy:
+          kind: HTTPProxy
+          spec:
+            url: http://loki-log-metrics-prometheus.loki-log-metrics.svc:9090
+            allowedEndpoints:
+              - endpointPattern: /api/v1/query_range
+                method: POST
+---
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: loki-log-metrics
+  namespace: loki-log-metrics
+spec:
+  config:
+    display:
+      name: Loki log-based metrics
+      description: Metrics produced by Loki recording rules and stored in COO Prometheus.
+    duration: 1h
+    refreshInterval: 1m
+    layouts:
+      - kind: Grid
+        spec:
+          items:
+            - x: 0
+              "y": 0
+              width: 24
+              height: 10
+              content:
+                $ref: '#/spec/panels/log-lines'
+            - x: 0
+              "y": 10
+              width: 24
+              height: 10
+              content:
+                $ref: '#/spec/panels/error-lines'
+    panels:
+      log-lines:
+        kind: Panel
+        spec:
+          display:
+            name: Log lines per minute
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: loki-log-metrics
+                    query: loki:log_lines:count1m
+                    seriesNameFormat: log lines/minute
+      error-lines:
+        kind: Panel
+        spec:
+          display:
+            name: Error lines per minute
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: PrometheusTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: PrometheusDatasource
+                      name: loki-log-metrics
+                    query: loki:error_lines:count1m
+                    seriesNameFormat: error lines/min

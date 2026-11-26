@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loki-log-metrics
+---
+apiVersion: monitoring.rhobs/v1alpha1
+kind: MonitoringStack
+metadata:
+  name: loki-log-metrics
+  namespace: loki-log-metrics
+  labels:
+    observability.example.io/stack: loki-log-metrics
+spec:
+  retention: 24h
+  resourceSelector: null
+  prometheusConfig:
+    replicas: 1
+    enableRemoteWriteReceiver: true
+    persistentVolumeClaim:
+      spec:
+        storageClassName: gp3-csi
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: observability.openshift.io/v1alpha1
+kind: UIPlugin
+metadata:
+  name: monitoring
+spec:
+  type: Monitoring
+  monitoring:
+    perses:
+      enabled: true
